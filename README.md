@@ -119,4 +119,8 @@
     .venv/bin/pip install pytest httpx
     .venv/bin/python -m pytest
 
-Stockfish 是另外安裝的程式，沒有放在這個 repo 裡，授權是 GPL-3。
+## 授權
+
+這個 repo 的程式用 [MIT 授權](LICENSE)，包含 `rules/` 裡的棋站規則。
+
+Stockfish 不在 MIT 的範圍內。它是另外安裝的程式，沒有放在這個 repo 裡，授權是 [GPL-3](https://github.com/official-stockfish/Stockfish/blob/master/Copying.txt)。用 `Dockerfile` 做出來的映像檔會包含 Stockfish，要把映像檔散布給別人的話，請一併遵守 GPL-3。
