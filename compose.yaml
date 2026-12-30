@@ -1,0 +1,15 @@
+services:
+  coach:
+    build: .
+    image: strike-chess-coach
+    environment:
+      COACH_MODEL: ${COACH_MODEL:-}
+      COACH_SCOPES: ${COACH_SCOPES:-history:read,engine:run,memory:read,memory:write}
+      # 預設連到這台電腦上的 Ollama
+      ANTHROPIC_BASE_URL: ${ANTHROPIC_BASE_URL:-http://host.docker.internal:11434}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-ollama}
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    ports: ["127.0.0.1:8010:8010"] # 只有這台電腦連得到
+    volumes: ["data:/data"]
+volumes:
+  data:

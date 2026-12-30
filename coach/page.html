@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="zh-Hant">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>西洋棋教練</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#12393f;color:#221d18;font:17px/1.7 system-ui,"PingFang TC","Noto Sans TC",sans-serif}
+header{color:#fff3dc;padding:20px 16px 0;max-width:1080px;margin:auto}h1{margin:0;font-size:28px}header p{margin:4px 0 0}header a{color:#ffd98a}
+main{max-width:1080px;margin:auto;padding:16px;display:grid;gap:14px;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}
+section{background:#fff3dc;border-radius:14px;padding:18px;display:grid;gap:10px}section[hidden]{display:none}h2{margin:0;font-size:20px}p{margin:0}small{color:#6b6054}
+textarea,select,input{width:100%;font:inherit;padding:10px;border:2px solid #d9c8a8;border-radius:8px;background:#fff;color:inherit}textarea{min-height:84px;resize:vertical}
+button{font:inherit;min-height:44px;padding:6px 16px;border:2px solid #221d18;border-radius:8px;background:#fff;color:inherit;cursor:pointer}button.main{background:#c23a27;border-color:#c23a27;color:#fff}button:disabled{opacity:.5;cursor:default}
+.row{display:flex;gap:8px;flex-wrap:wrap}#board{display:grid;grid-template-columns:repeat(8,1fr);border:4px solid #ffc34d}#board div{aspect-ratio:1;display:grid;place-items:center;font-size:clamp(20px,4.4vw,40px);line-height:1}
+.l{background:#f7dcae}.d{background:#4f8f92}.was{box-shadow:inset 0 0 0 4px #ffc34d}.want{box-shadow:inset 0 0 0 4px #c23a27}#said,#note{white-space:pre-line;overflow-wrap:anywhere}.bad{color:#a82a18}
+@media(max-width:760px){main{grid-template-columns:minmax(0,1fr)}#board div{font-size:9vw}}
+</style>
+<header><h1>西洋棋教練</h1><p>看你在<a href="https://strike-chess.vercel.app" target="_blank" rel="noopener">會罷工的西洋棋</a>下完的對局，告訴你哪裡可以更好。</p></header>
+<main>
+<section><h2>一、放進棋局</h2><p>在棋站登入，打開「戰績和歷史戰局」，重播一局，按「下載給教練」，再把下載的檔案選進來。可以一次選很多個。</p>
+<label>棋局檔案<input id="file" type="file" accept=".json,application/json" multiple></label><p id="note" role="status"></p>
+<label id="pick" hidden>要看哪一局<select id="games"></select></label></section>
+<section id="view" hidden><h2>二、停在想問的那一步</h2><div id="board" role="img"></div><p id="where" role="status"></p><div class="row"><button id="first">開局</button><button id="prev">上一步</button><button id="next">下一步</button><button id="last">最後</button></div><small>白方的棋子是空心的。棋盤沒有畫出士氣，教練算的時候會看。</small></section>
+<section id="talk" hidden><h2>三、問教練</h2><label>想問什麼<textarea id="words" maxlength="500" placeholder="這一步我該怎麼走？"></textarea></label><div class="row"><button id="ask" class="main">問教練</button></div><p id="said" role="status"></p><small id="mode"></small></section>
+<section id="habits" hidden><h2>你常犯的錯</h2><p id="kinds"></p><div class="row"><button id="forget">清除全部棋局和記憶</button></div></section>
+</main>
+<script>
+const $ = (id) => document.getElementById(id), MEN = { K: "♔", Q: "♕", R: "♖", B: "♗", N: "♘", P: "♙", k: "♚", q: "♛", r: "♜", b: "♝", n: "♞", p: "♟" };
+const LEVEL = { apprentice: "口笛", mizuki: "瑞希", airi: "桃井愛莉", general: "司司將軍", suzune: "鈴音", overlord: "綾小路清隆", blank: "空白" }, END = { win: "勝", loss: "負", draw: "和" };
+let film = null, at = 0, want = [], model = "";
+async function call(url, body) {
+  let r; try { r = await fetch(url, body === undefined ? {} : { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }); } catch { throw new Error("連不上教練，請確認程式還開著。"); }
+  const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(typeof d.detail === "string" ? d.detail : "教練暫時沒辦法處理，請再試一次。"); return d;
+}
+const note = (t, bad) => { $("note").textContent = t; $("note").className = bad ? "bad" : ""; };
+const square = (s) => s.charCodeAt(0) - 97 + (s[1] - 1) * 8;
+function draw() {
+  const f = film.frames[at], cells = Array(64).fill(""), black = film.mode !== "local" && film.side === 1;
+  f.fen.split("/").forEach((row, y) => { let x = 0; for (const c of row) if (c > "0" && c < "9") x += +c; else cells[(7 - y) * 8 + x++] = MEN[c] + "\ufe0e"; });
+  $("board").replaceChildren(...[...Array(64)].map((_, i) => { const q = black ? (i >> 3) * 8 + 7 - (i & 7) : (7 - (i >> 3)) * 8 + (i & 7), d = document.createElement("div"); d.textContent = cells[q]; d.className = (((q >> 3) + q) % 2 ? "l" : "d") + (want.includes(q) ? " want" : !want.length && f.last && (q === f.last.from || q === f.last.to) ? " was" : ""); return d; }));
+  $("where").textContent = `第 ${f.round} 回合，輪到${f.turn}${f.last ? `。上一步是 ${f.last.san}` : ""}。王令：白方 ${f.orders[0]}，黑方 ${f.orders[1]}`; $("board").setAttribute("aria-label", "棋盤，" + $("where").textContent);
+  $("first").disabled = $("prev").disabled = !at; $("last").disabled = $("next").disabled = at === film.frames.length - 1;
+}
+const go = (n) => { at = Math.max(0, Math.min(film.frames.length - 1, n)); want = []; draw(); };
+$("first").onclick = () => go(0); $("prev").onclick = () => go(at - 1); $("next").onclick = () => go(at + 1); $("last").onclick = () => go(1e4);
+async function open_(id) { film = await call("/games/" + id); $("view").hidden = $("talk").hidden = false; $("said").textContent = ""; go(0); }
+async function list(id) {
+  const d = await call("/games"); model = d.model; $("pick").hidden = !d.games.length; $("view").hidden = $("talk").hidden = !d.games.length;
+  $("mode").textContent = model ? "回答由語言模型寫的，解釋有時會講錯。用本機模型的話可能要等一兩分鐘。" : "現在沒有接語言模型，教練只會照固定方式分析這一步，看不懂問題的內容。";
+  $("games").replaceChildren(...d.games.map((g) => new Option(`${g.date}，${g.mode === "bot" ? "對 " + (LEVEL[g.level] ?? "電腦") : g.mode === "online" ? "線上對戰" : "同機對戰"}${g.mode === "local" ? "" : "，" + END[g.result]}，${Math.ceil(g.plies / 2)} 回合`, g.id)));
+  if (d.games.length) { $("games").value = id ?? d.games[0].id; await open_($("games").value); } await habits();
+}
+async function habits() { const d = await call("/memory"); $("habits").hidden = !d.total && $("pick").hidden; $("kinds").textContent = d.total ? d.kinds.map((k) => `${k.name} ${k.times} 次`).join("、") : "問過教練之後，會記在這裡。"; }
+$("games").onchange = () => open_($("games").value).catch((e) => note(e.message, true));
+$("file").onchange = async () => {
+  const bad = []; let last = "", cut = 0, n = 0;
+  for (const f of $("file").files) try { const r = await call("/games", { text: await f.text() }); last = r.id; cut = r.cut; n++; } catch (e) { bad.push(`${f.name}：${e.message}`); }
+  $("file").value = ""; if (last) await list(last); note([n ? `放進 ${n} 局。` : "", n && cut ? `棋站的規則改過，最後放進的這局有 ${cut} 步看不到。` : "", ...bad].filter(Boolean).join("\n"), bad.length > 0);
+};
+$("ask").onclick = async () => {
+  const b = $("ask"); b.disabled = true; b.textContent = "教練在看棋"; $("said").textContent = "";
+  try { const r = await call("/ask", { question: $("words").value.trim() || "這一步我該怎麼走？", game_id: $("games").value, ply: at }); $("said").textContent = r.reply; if (r.move && r.move.game_id === $("games").value) { go(r.move.ply); want = [square(r.move.uci), square(r.move.uci.slice(2))]; draw(); } await habits(); }
+  catch (e) { $("said").textContent = e.message; } finally { b.disabled = false; b.textContent = "問教練"; }
+};
+$("forget").onclick = async () => { if (!confirm("會刪掉教練這裡的所有棋局和記憶，不能復原。棋站上的紀錄不受影響。要清除嗎？")) return; await call("/forget", {}); film = null; await list(); note("已經清除。"); };
+list().catch((e) => note(e.message, true));
+</script>
+</html>
