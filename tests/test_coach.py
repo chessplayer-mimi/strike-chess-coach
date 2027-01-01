@@ -164,6 +164,19 @@ def test_web(tmp_path, monkeypatch):
         # 別的網站不能透過瀏覽器動到教練
         assert c.post("/forget", headers={"origin": "https://evil.test"}).status_code == 403
         assert c.get("/games", headers={"host": "evil.test"}).status_code == 400
+        # 棋站可以放進一局和提問，其他都不行
+        site = {"origin": Config().site}
+        r = c.get("/hello", headers=site)
+        assert r.json() == {"coach": 1, "model": False} and r.headers["access-control-allow-origin"] == site["origin"]
+        pre = {"access-control-request-method": "POST", "access-control-request-headers": "content-type"}
+        assert c.options("/ask", headers={**site, **pre}).status_code == 204
+        assert c.options("/ask", headers={"origin": "https://evil.test", **pre}).status_code == 403
+        assert c.options("/forget", headers={**site, **pre}).status_code == 403
+        assert c.post("/games", headers=site, json={"text": json.dumps({"strike_chess": 1, "game": GAMES[ID]})}).status_code == 200
+        for path in ("/games", "/memory", f"/games/{ID}", "/"):
+            assert c.get(path, headers=site).status_code == 403
+        assert c.post("/forget", headers=site).status_code == 403
+        assert "access-control-allow-origin" not in c.get("/hello", headers={"origin": "https://evil.test"}).headers
         c.post("/forget")
         assert c.get("/memory").json()["total"] == 0 and c.get("/games").json()["total"] == 0
     assert (tmp_path / "calls.jsonl").read_text("utf-8").count("\n") >= 5

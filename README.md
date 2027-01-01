@@ -1,12 +1,12 @@
 # 西洋棋教練
 
-[會罷工的西洋棋](https://strike-chess.vercel.app)的本地外掛。在棋站下載自己下完的對局，交給裝在自己電腦上的教練，它會告訴你哪一步可以更好，也會記得你常犯的錯。
+[會罷工的西洋棋](https://strike-chess.xn--9pr509j.tw)的本地外掛。在棋站下載自己下完的對局，交給裝在自己電腦上的教練，它會告訴你哪一步可以更好，也會記得你常犯的錯。
 
 一般的西洋棋引擎看不到士氣、王令和罷工，建議的走法常常走不了。這個教練會用棋站的規則檢查每一個建議。
 
 棋局和記憶都留在你的電腦上。用免費的本機模型，或不用語言模型，都不會產生費用。
 
-> English: a local coach for [Strike Chess](https://strike-chess.vercel.app). Download a finished game from the site, load it at `http://localhost:8010`, and ask what to improve. Run `docker compose up --build` to start it. The page and answers are in Chinese.
+> English: a local coach for [Strike Chess](https://strike-chess.xn--9pr509j.tw). Download a finished game from the site, load it at `http://localhost:8010`, and ask what to improve. Run `docker compose up --build` to start it. The page and answers are in Chinese.
 
 ## 安裝
 
@@ -31,14 +31,21 @@
 
 ## 怎麼跟會罷工的西洋棋搭配
 
-1. 到[棋站](https://strike-chess.vercel.app)登入，下完一局。沒登入的對局不會留下紀錄。
-2. 在首頁打開「戰績和歷史戰局」，重播想問的那一局，按「下載給教練」。
-3. 在 http://localhost:8010 選剛才下載的檔案，可以一次選很多個。
-4. 用「上一步」「下一步」停在想問的那一步，按「問教練」。
+**直接在棋站問**（電腦上的 Chrome 或 Edge）
 
-可以看線上對戰、同機對戰和對電腦的對局。挑戰、戰役這些單人模式有額外的過關條件，教練不懂，所以沒有下載按鈕。
+1. 讓教練開著。到[棋站](https://strike-chess.xn--9pr509j.tw)登入，在首頁打開「戰績和歷史戰局」，重播想問的那一局。以前下的也可以。沒登入的對局不會留下紀錄。
+2. 在「問教練」按「連接外掛教練」。瀏覽器會問能不能連到這台電腦上的程式，按允許。
+3. 停在想問的那一步，打字問，再按「問外掛教練」。
 
-下載的檔案只有走法、角色和勝負，沒有你或對手的名字。
+**下載檔案再放進來**（Safari，或上面的方法連不到時）
+
+1. 在棋站重播那一局，按「下載給教練」。
+2. 打開 http://localhost:8010 ，選剛才下載的檔案，可以一次選很多個。
+3. 用「上一步」「下一步」停在想問的那一步，按「問教練」。
+
+可以看線上對戰、同機對戰和對電腦的對局。挑戰、戰役這些單人模式有額外的過關條件，外掛教練不懂，所以不能用。
+
+傳給教練的棋局只有走法、角色和勝負，沒有你或對手的名字。
 
 ## 接上語言模型
 
@@ -79,7 +86,8 @@
 - **權限**：用 `COACH_SCOPES` 調整。例如 `COACH_SCOPES=history:read,engine:run` 就不會有記憶。沒有權限的工具，模型看不到，硬要呼叫也會被拒絕。
 - **紀錄**：每次呼叫寫一行到 `data/calls.jsonl`，有工具、參數、結果和毫秒，不記問題和回答。用 Docker 時執行 `docker compose exec coach cat /data/calls.jsonl`。
 - **記憶**：只存 `review_game` 確認過的錯誤種類、哪一局和第幾步，最多 300 個。網頁上可以一次清除。
-- **連線**：只有這台電腦打得開，其他網站的網頁也不能呼叫它。
+- **連線**：只有這台電腦打得開。棋站的網頁可以放進一局和提問，看不到你放進來的其他對局，也不能清除；其他網站都不能連。棋站換網址時用 `COACH_SITE` 設定，想完全關掉就設成 `COACH_SITE=off`。
+- **更新**：`git pull` 之後重新啟動；用 Docker 就再執行一次 `docker compose up --build`。
 
 ## 準不準
 

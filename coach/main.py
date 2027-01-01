@@ -5,7 +5,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse, Response
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
@@ -32,13 +32,27 @@ app = FastAPI(title="西洋棋教練", lifespan=life, docs_url=None, redoc_url=N
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1"])
 
 
+# 棋站重播對局時可以直接問這裡，但只能用這幾項：看教練在不在、放進一局、提問。看不到別的對局和記憶，也不能清除
+FROM_SITE = {"/hello": "GET", "/games": "POST", "/ask": "POST"}
+
+
 @app.middleware("http")
 async def same_site(request: Request, go):
-    """別的網站可以叫瀏覽器連到這台電腦，所以只收自己網頁送來的"""
+    """別的網站可以叫瀏覽器連到這台電腦，所以只收自己網頁和棋站送來的"""
     origin = request.headers.get("origin")
-    if origin and origin != f"{request.url.scheme}://{request.headers.get('host')}":
+    if not origin or origin == f"{request.url.scheme}://{request.headers.get('host')}":
+        return await go(request)
+    asked = request.headers.get("access-control-request-method") if request.method == "OPTIONS" else request.method
+    if origin != cfg.site or FROM_SITE.get(request.url.path) != asked:
         return JSONResponse({"detail": "other_site"}, 403)
-    return await go(request)
+    out = Response(status_code=204) if request.method == "OPTIONS" else await go(request)
+    out.headers.update({"access-control-allow-origin": origin, "access-control-allow-methods": asked, "access-control-allow-headers": "content-type", "vary": "origin"})
+    return out
+
+
+@app.get("/hello")
+def hello() -> dict:
+    return {"coach": 1, "model": bool(cfg.model)}
 
 
 class Paste(BaseModel):

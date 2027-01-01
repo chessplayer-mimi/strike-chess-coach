@@ -24,4 +24,6 @@ class Config:
     node: str = field(default_factory=lambda: os.getenv("NODE", "node"))
     data: Path = field(default_factory=lambda: Path(os.getenv("COACH_DATA", str(HERE / "data"))))
     scopes: frozenset = field(default_factory=scopes)
+    # 棋站的網址，只有它的網頁可以連進來（網址列的 strike-chess.諭吉.tw 在程式裡是這樣寫）
+    site: str = field(default_factory=lambda: os.getenv("COACH_SITE", "https://strike-chess.xn--9pr509j.tw"))
     bridge: str = str(HERE / "rules" / "bridge.cjs")
